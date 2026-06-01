@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 
 class ReclamationsScreen extends StatefulWidget {
   final String locataireId;
@@ -10,22 +11,13 @@ class ReclamationsScreen extends StatefulWidget {
 }
 
 class _ReclamationsScreenState extends State<ReclamationsScreen> {
-  final List<Map<String, dynamic>> _reclamations = [
-    {
-      'objet': 'Fuite d\'eau dans la salle de bain',
-      'date': '10/05/2026',
-      'statut': 'En cours',
-      'urgence': 'Urgent',
-      'description': 'Il y a une fuite sous le lavabo depuis 2 jours.',
-    },
-    {
-      'objet': 'Panne électrique chambre',
-      'date': '02/04/2026',
-      'statut': 'Résolu',
-      'urgence': 'Normal',
-      'description': 'La prise électrique de la chambre ne fonctionne plus.',
-    },
-  ];
+  static String _formatDate(DateTime date) {
+    const mois = [
+      'jan.', 'fév.', 'mar.', 'avr.', 'mai', 'juin',
+      'juil.', 'août', 'sep.', 'oct.', 'nov.', 'déc.',
+    ];
+    return '${date.day.toString().padLeft(2, '0')} ${mois[date.month - 1]} ${date.year}';
+  }
 
   Color _statutColor(String s) {
     switch (s) {
@@ -52,11 +44,14 @@ class _ReclamationsScreenState extends State<ReclamationsScreen> {
     final objetController = TextEditingController();
     final descController = TextEditingController();
     String urgence = 'Normal';
+    bool isSubmitting = false;
 
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
       builder: (_) => StatefulBuilder(
         builder: (context, setModalState) => Padding(
           padding: EdgeInsets.only(
@@ -67,14 +62,20 @@ class _ReclamationsScreenState extends State<ReclamationsScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Nouvelle réclamation', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF0c428b))),
+              const Text(
+                'Nouvelle réclamation',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF0c428b)),
+              ),
               const SizedBox(height: 20),
               TextField(
                 controller: objetController,
                 decoration: InputDecoration(
                   labelText: 'Objet',
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                  focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFF0c428b), width: 2)),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: const BorderSide(color: Color(0xFF0c428b), width: 2),
+                  ),
                 ),
               ),
               const SizedBox(height: 14),
@@ -84,7 +85,10 @@ class _ReclamationsScreenState extends State<ReclamationsScreen> {
                 decoration: InputDecoration(
                   labelText: 'Description',
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                  focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFF0c428b), width: 2)),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: const BorderSide(color: Color(0xFF0c428b), width: 2),
+                  ),
                 ),
               ),
               const SizedBox(height: 14),
@@ -101,7 +105,14 @@ class _ReclamationsScreenState extends State<ReclamationsScreen> {
                       borderRadius: BorderRadius.circular(20),
                       border: Border.all(color: urgence == u ? _urgenceColor(u) : Colors.transparent),
                     ),
-                    child: Text(u, style: TextStyle(color: urgence == u ? _urgenceColor(u) : Colors.grey, fontWeight: FontWeight.bold, fontSize: 13)),
+                    child: Text(
+                      u,
+                      style: TextStyle(
+                        color: urgence == u ? _urgenceColor(u) : Colors.grey,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 13,
+                      ),
+                    ),
                   ),
                 )).toList(),
               ),
@@ -110,25 +121,31 @@ class _ReclamationsScreenState extends State<ReclamationsScreen> {
                 width: double.infinity,
                 height: 50,
                 child: ElevatedButton(
-                  onPressed: () {
+                  onPressed: isSubmitting ? null : () async {
                     if (objetController.text.isEmpty || descController.text.isEmpty) return;
-                    setState(() {
-                      _reclamations.insert(0, {
-                        'objet': objetController.text,
-                        'date': 'Aujourd\'hui',
-                        'statut': 'En cours',
+                    setModalState(() => isSubmitting = true);
+                    try {
+                      await FirebaseFirestore.instance.collection('reclamations').add({
+                        'locataireId': widget.locataireId,
+                        'objet': objetController.text.trim(),
+                        'description': descController.text.trim(),
                         'urgence': urgence,
-                        'description': descController.text,
+                        'statut': 'En cours',
+                        'dateCreation': Timestamp.now(),
                       });
-                    });
-                    Navigator.pop(context);
+                      if (context.mounted) Navigator.pop(context);
+                    } catch (_) {
+                      setModalState(() => isSubmitting = false);
+                    }
                   },
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFF0c428b),
                     foregroundColor: Colors.white,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                   ),
-                  child: const Text('Soumettre', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                  child: isSubmitting
+                      ? const CircularProgressIndicator(color: Colors.white)
+                      : const Text('Soumettre', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
                 ),
               ),
             ],
@@ -154,57 +171,83 @@ class _ReclamationsScreenState extends State<ReclamationsScreen> {
         icon: const Icon(Icons.add, color: Colors.white),
         label: const Text('Nouvelle', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
       ),
-      body: _reclamations.isEmpty
-          ? const Center(child: Text('Aucune réclamation', style: TextStyle(color: Colors.grey)))
-          : ListView.builder(
-              padding: const EdgeInsets.all(16),
-              itemCount: _reclamations.length,
-              itemBuilder: (context, index) {
-                final r = _reclamations[index];
-                return Container(
-                  margin: const EdgeInsets.only(bottom: 12),
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(14),
-                    boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 8, offset: const Offset(0, 3))],
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Expanded(
-                            child: Text(r['objet'], style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Color(0xFF1e293b))),
-                          ),
-                          const SizedBox(width: 8),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-                            decoration: BoxDecoration(color: _statutBg(r['statut']), borderRadius: BorderRadius.circular(20)),
-                            child: Text(r['statut'], style: TextStyle(color: _statutColor(r['statut']), fontSize: 11, fontWeight: FontWeight.bold)),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      Text(r['description'], style: const TextStyle(color: Colors.grey, fontSize: 13), maxLines: 2, overflow: TextOverflow.ellipsis),
-                      const SizedBox(height: 10),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(r['date'], style: const TextStyle(color: Colors.grey, fontSize: 12)),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-                            decoration: BoxDecoration(color: _urgenceBg(r['urgence']), borderRadius: BorderRadius.circular(20)),
-                            child: Text(r['urgence'], style: TextStyle(color: _urgenceColor(r['urgence']), fontSize: 11, fontWeight: FontWeight.bold)),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                );
-              },
-            ),
+      body: StreamBuilder<QuerySnapshot>(
+        stream: FirebaseFirestore.instance
+            .collection('reclamations')
+            .where('locataireId', isEqualTo: widget.locataireId)
+            .orderBy('dateCreation', descending: true)
+            .snapshots(),
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator(color: Color(0xFF0c428b)));
+          }
+
+          if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
+            return const Center(
+              child: Text('Aucune réclamation', style: TextStyle(color: Colors.grey)),
+            );
+          }
+
+          final docs = snapshot.data!.docs;
+
+          return ListView.builder(
+            padding: const EdgeInsets.all(16),
+            itemCount: docs.length,
+            itemBuilder: (context, index) {
+              final r = docs[index].data() as Map<String, dynamic>;
+              final objet = r['objet'] ?? '';
+              final description = r['description'] ?? '';
+              final statut = r['statut'] ?? 'En cours';
+              final urgence = r['urgence'] ?? 'Normal';
+              final ts = r['dateCreation'];
+              final date = ts is Timestamp ? _formatDate(ts.toDate()) : '';
+
+              return Container(
+                margin: const EdgeInsets.only(bottom: 12),
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(14),
+                  boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 8, offset: const Offset(0, 3))],
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Expanded(
+                          child: Text(objet, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Color(0xFF1e293b))),
+                        ),
+                        const SizedBox(width: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                          decoration: BoxDecoration(color: _statutBg(statut), borderRadius: BorderRadius.circular(20)),
+                          child: Text(statut, style: TextStyle(color: _statutColor(statut), fontSize: 11, fontWeight: FontWeight.bold)),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Text(description, style: const TextStyle(color: Colors.grey, fontSize: 13), maxLines: 2, overflow: TextOverflow.ellipsis),
+                    const SizedBox(height: 10),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(date, style: const TextStyle(color: Colors.grey, fontSize: 12)),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                          decoration: BoxDecoration(color: _urgenceBg(urgence), borderRadius: BorderRadius.circular(20)),
+                          child: Text(urgence, style: TextStyle(color: _urgenceColor(urgence), fontSize: 11, fontWeight: FontWeight.bold)),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              );
+            },
+          );
+        },
+      ),
     );
   }
 }

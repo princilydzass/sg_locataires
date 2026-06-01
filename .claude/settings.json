@@ -1,0 +1,23 @@
+{
+  "permissions": {
+    "allow": [
+      "Read(//c/Users/user/**)",
+      "Bash(Test-Path \"C:\\\\Users\\\\user\\\\Desktop\\\\projets\\\\sg_locataires\\\\lib\\\\services\" -PathType Container)",
+      "Bash(flutter pub *)",
+      "PowerShell([System.Environment]::GetEnvironmentVariable\\('PATH', 'Machine'\\) -split ';' | Select-String -Pattern 'flutter')",
+      "Read(//c//**)",
+      "PowerShell(Select-String -Pattern \"flutter|dart|fvm\" -CaseSensitive:$false)",
+      "PowerShell($env:PATH -split ';' | Where-Object { $_ -match 'flutter|dart' })",
+      "Read(//d//**)",
+      "PowerShell(Select-String \"flutter|dart|sdk\" -CaseSensitive:$false)",
+      "PowerShell(Get-ChildItem -Path \"C:\\\\Users\\\\user\\\\AppData\\\\Local\" -Directory | Where-Object { $_.Name -match \"flutter|dart|Android|fvm\" })",
+      "PowerShell(Copy-Item \"C:\\\\Users\\\\user\\\\Downloads\\\\IMG-20260528-WA0002.jpg\" \"C:\\\\Users\\\\user\\\\Desktop\\\\projets\\\\sg_locataires\\\\assets\\\\images\\\\app_icon.jpg\")",
+      "Bash(git add *)",
+      "Bash(git commit *)",
+      "Bash(git push *)"
+    ],
+    "additionalDirectories": [
+      "C:\\Users\\user\\Downloads"
+    ]
+  }
+}

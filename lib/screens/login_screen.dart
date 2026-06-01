@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'dashboard_screen.dart';
+import '../services/notification_service.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -65,6 +66,7 @@ class _LoginScreenState extends State<LoginScreen> {
       }
 
       // Connexion réussie
+      await NotificationService.initialize(doc.id);
       if (!mounted) return;
       Navigator.pushReplacement(
         context,
@@ -102,19 +104,11 @@ class _LoginScreenState extends State<LoginScreen> {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Container(
-                    width: 90,
-                    height: 90,
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: const Icon(Icons.apartment, size: 50, color: Color(0xFF0c428b)),
-                  ),
-                  const SizedBox(height: 16),
+                  Image.asset('assets/images/app_icon.jpg', width: 100, height: 100, fit: BoxFit.contain),
+                  const SizedBox(height: 12),
                   const Text(
                     'SG Consulting Immo',
-                    style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold),
+                    style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: 4),
                   const Text('Espace Locataire', style: TextStyle(color: Colors.white70, fontSize: 14)),

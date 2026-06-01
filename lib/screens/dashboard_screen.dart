@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'factures_screen.dart';
+import 'historique_screen.dart';
 import 'reclamations_screen.dart';
 import 'profil_screen.dart';
 
@@ -86,6 +88,136 @@ class _HomeTab extends StatelessWidget {
     return '?';
   }
 
+  static String _formatDate(DateTime date) {
+    const mois = [
+      'jan.', 'fév.', 'mar.', 'avr.', 'mai', 'juin',
+      'juil.', 'août', 'sep.', 'oct.', 'nov.', 'déc.',
+    ];
+    return '${date.day.toString().padLeft(2, '0')} ${mois[date.month - 1]} ${date.year}';
+  }
+
+  void _showContactAgence(BuildContext context) {
+    Future<void> launch(String url) async {
+      final uri = Uri.parse(url);
+      if (await canLaunchUrl(uri)) await launchUrl(uri);
+    }
+
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (_) => Padding(
+        padding: const EdgeInsets.fromLTRB(24, 20, 24, 32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 40, height: 4,
+                decoration: BoxDecoration(color: Colors.grey[300], borderRadius: BorderRadius.circular(2)),
+              ),
+            ),
+            const SizedBox(height: 16),
+            const Text(
+              "Contacter l'agence",
+              style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Color(0xFF0c428b)),
+            ),
+            const SizedBox(height: 16),
+            _ContactButton(label: '📞 Appeler (1)', onTap: () => launch('tel:+242067095524')),
+            const SizedBox(height: 10),
+            _ContactButton(label: '📞 Appeler (2)', onTap: () => launch('tel:+242067095525')),
+            const SizedBox(height: 10),
+            _ContactButton(label: '💬 WhatsApp (1)', onTap: () => launch('https://wa.me/242067095524'), isWhatsApp: true),
+            const SizedBox(height: 10),
+            _ContactButton(label: '💬 WhatsApp (2)', onTap: () => launch('https://wa.me/242067095525'), isWhatsApp: true),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showAvertissements(BuildContext context, List<QueryDocumentSnapshot> docs) {
+    // Marque tous les avertissements non lus comme lus dès l'ouverture du modal
+    if (docs.isNotEmpty) {
+      final batch = FirebaseFirestore.instance.batch();
+      for (final doc in docs) {
+        batch.update(doc.reference, {'statut': 'Lu'});
+      }
+      batch.commit();
+    }
+
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (_) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 40, height: 4,
+                decoration: BoxDecoration(color: Colors.grey[300], borderRadius: BorderRadius.circular(2)),
+              ),
+            ),
+            const SizedBox(height: 14),
+            const Text(
+              'Avertissements non lus',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF0c428b)),
+            ),
+            const SizedBox(height: 12),
+            if (docs.isEmpty)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 16),
+                child: Center(child: Text('Aucun avertissement', style: TextStyle(color: Colors.grey))),
+              )
+            else
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 320),
+                child: ListView.separated(
+                  shrinkWrap: true,
+                  itemCount: docs.length,
+                  separatorBuilder: (_, __) => const Divider(height: 1),
+                  itemBuilder: (_, i) {
+                    final data = docs[i].data() as Map<String, dynamic>;
+                    final message = data['message'] ?? data['contenu'] ?? '';
+                    final ts = data['date'] ?? data['dateCreation'];
+                    final date = ts is Timestamp ? ts.toDate() : DateTime.now();
+
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Icon(Icons.warning_amber_rounded, color: Color(0xFFf59e0b), size: 20),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(message, style: const TextStyle(fontSize: 13, color: Color(0xFF1e293b))),
+                                const SizedBox(height: 4),
+                                Text(_formatDate(date), style: const TextStyle(fontSize: 11, color: Colors.grey)),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -97,52 +229,100 @@ class _HomeTab extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               // Header
-              Container(
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFF0c428b), Color(0xFF1a6fd4)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Row(
-                  children: [
-                    CircleAvatar(
-                      radius: 28,
-                      backgroundColor: Colors.white24,
-                      child: Text(
-                        _getInitiales(nom),
-                        style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold),
+              StreamBuilder<QuerySnapshot>(
+                stream: FirebaseFirestore.instance
+                    .collection('avertissements')
+                    .where('locataireId', isEqualTo: locataireId)
+                    .where('statut', isEqualTo: 'Non lu')
+                    .snapshots(),
+                builder: (context, avertSnap) {
+                  final nbNonLus = avertSnap.data?.docs.length ?? 0;
+                  final avertissements = avertSnap.data?.docs ?? [];
+
+                  return Stack(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(20),
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            colors: [Color(0xFF0c428b), Color(0xFF1a6fd4)],
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                          ),
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        child: Row(
+                          children: [
+                            CircleAvatar(
+                              radius: 28,
+                              backgroundColor: Colors.white24,
+                              child: Text(
+                                _getInitiales(nom),
+                                style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold),
+                              ),
+                            ),
+                            const SizedBox(width: 14),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Text('Bonjour,', style: TextStyle(color: Colors.white70, fontSize: 13)),
+                                  Text(nom, style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
+                                  const SizedBox(height: 4),
+                                  Row(
+                                    children: [
+                                      const Icon(Icons.location_on, color: Colors.white70, size: 13),
+                                      const SizedBox(width: 4),
+                                      Expanded(
+                                        child: Text(
+                                          appartement,
+                                          style: const TextStyle(color: Colors.white70, fontSize: 12),
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 32),
+                          ],
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text('Bonjour,', style: TextStyle(color: Colors.white70, fontSize: 13)),
-                          Text(nom, style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
-                          const SizedBox(height: 4),
-                          Row(
-                            children: [
-                              const Icon(Icons.location_on, color: Colors.white70, size: 13),
-                              const SizedBox(width: 4),
-                              Expanded(
-                                child: Text(
-                                  appartement,
-                                  style: const TextStyle(color: Colors.white70, fontSize: 12),
-                                  overflow: TextOverflow.ellipsis,
+                      Positioned(
+                        top: 6,
+                        right: 6,
+                        child: Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            IconButton(
+                              icon: const Icon(Icons.notifications_outlined, color: Colors.white, size: 26),
+                              onPressed: () => _showAvertissements(context, avertissements),
+                            ),
+                            if (nbNonLus > 0)
+                              Positioned(
+                                top: 6,
+                                right: 6,
+                                child: Container(
+                                  padding: const EdgeInsets.all(3),
+                                  decoration: const BoxDecoration(
+                                    color: Colors.red,
+                                    shape: BoxShape.circle,
+                                  ),
+                                  constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
+                                  child: Text(
+                                    '$nbNonLus',
+                                    style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
+                                    textAlign: TextAlign.center,
+                                  ),
                                 ),
                               ),
-                            ],
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
-                    ),
-                  ],
-                ),
+                    ],
+                  );
+                },
               ),
 
               const SizedBox(height: 20),
@@ -250,15 +430,48 @@ class _HomeTab extends StatelessWidget {
                 crossAxisSpacing: 12,
                 childAspectRatio: 1.4,
                 children: [
-                  _QuickCard(icon: Icons.receipt_long, label: 'Mes Factures', color: const Color(0xFF3b82f6), onTap: () {}),
-                  _QuickCard(icon: Icons.report_problem, label: 'Réclamations', color: const Color(0xFFef4444), onTap: () {}),
-                  _QuickCard(icon: Icons.history, label: 'Historique', color: const Color(0xFF10b981), onTap: () {}),
-                  _QuickCard(icon: Icons.contact_phone, label: "Contacter l'agence", color: const Color(0xFFf59e0b), onTap: () {}),
+                  _QuickCard(icon: Icons.receipt_long, label: 'Mes Factures', color: const Color(0xFF3b82f6), onTap: () {
+                    Navigator.push(context, MaterialPageRoute(builder: (_) => FacturesScreen(locataireId: locataireId)));
+                  }),
+                  _QuickCard(icon: Icons.report_problem, label: 'Réclamations', color: const Color(0xFFef4444), onTap: () {
+                    Navigator.push(context, MaterialPageRoute(builder: (_) => ReclamationsScreen(locataireId: locataireId)));
+                  }),
+                  _QuickCard(icon: Icons.history, label: 'Historique', color: const Color(0xFF10b981), onTap: () {
+                    Navigator.push(context, MaterialPageRoute(builder: (_) => HistoriqueScreen(locataireId: locataireId)));
+                  }),
+                  _QuickCard(icon: Icons.contact_phone, label: "Contacter l'agence", color: const Color(0xFFf59e0b), onTap: () {
+                    _showContactAgence(context);
+                  }),
                 ],
               ),
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _ContactButton extends StatelessWidget {
+  final String label;
+  final VoidCallback onTap;
+  final bool isWhatsApp;
+
+  const _ContactButton({required this.label, required this.onTap, this.isWhatsApp = false});
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: double.infinity,
+      height: 48,
+      child: OutlinedButton(
+        onPressed: onTap,
+        style: OutlinedButton.styleFrom(
+          foregroundColor: isWhatsApp ? const Color(0xFF16a34a) : const Color(0xFF0c428b),
+          side: BorderSide(color: isWhatsApp ? const Color(0xFF16a34a) : const Color(0xFF0c428b)),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        ),
+        child: Text(label, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
       ),
     );
   }
