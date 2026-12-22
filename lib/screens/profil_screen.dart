@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'login_screen.dart';
 
 class ProfilScreen extends StatefulWidget {
@@ -264,6 +265,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
                         }
 
                         await FirebaseFirestore.instance.collection('locataires').doc(widget.locataireId).update({'motDePasse': nouveau});
+                        try { await FirebaseAuth.instance.currentUser?.updatePassword('$nouveau#SG'); } catch (_) {}
 
                         if (context.mounted) {
                           Navigator.pop(context);
@@ -303,6 +305,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
           ElevatedButton(
             onPressed: () {
               Navigator.pop(context);
+              FirebaseAuth.instance.signOut();
               Navigator.pushAndRemoveUntil(context, MaterialPageRoute(builder: (_) => const LoginScreen()), (route) => false);
             },
             style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFdc2626), foregroundColor: Colors.white),

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'dashboard_screen.dart';
 import '../services/notification_service.dart';
 
@@ -27,7 +28,39 @@ class _LoginScreenState extends State<LoginScreen> {
     setState(() => _isLoading = true);
 
     try {
-      // Recherche du locataire par téléphone
+      // 1. Connexion sécurisée : compte Firebase créé par l'agence (téléphone + code)
+      final telephone = _phoneController.text.trim();
+      final code = _passwordController.text.trim();
+      final chiffres = telephone.replaceAll(RegExp(r'[^0-9]'), '');
+      try {
+        final cred = await FirebaseAuth.instance.signInWithEmailAndPassword(
+          email: '$chiffres@locataire.sgconsultingimmo.app',
+          password: '$code#SG',
+        );
+        final snap = await FirebaseFirestore.instance.collection('locataires').doc(cred.user!.uid).get();
+        final d = snap.data();
+        if (snap.exists && d != null && (d['statut'] ?? 'actif') == 'actif') {
+          await NotificationService.initialize(snap.id);
+          if (!mounted) return;
+          Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(
+              builder: (_) => DashboardScreen(
+                locataireId: snap.id,
+                nom: d['nom'] ?? '',
+                telephone: d['telephone'] ?? '',
+                appartement: d['appartement'] ?? '',
+              ),
+            ),
+          );
+          return;
+        }
+        await FirebaseAuth.instance.signOut();
+      } on FirebaseAuthException catch (_) {
+        // Compte pas encore créé par l'agence : on passe à l'ancienne vérification
+      }
+
+      // 2. Ancienne vérification (période de transition)
       final query = await FirebaseFirestore.instance
           .collection('locataires')
           .where('telephone', isEqualTo: _phoneController.text.trim())
