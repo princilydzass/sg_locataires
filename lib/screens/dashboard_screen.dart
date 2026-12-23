@@ -5,6 +5,8 @@ import 'factures_screen.dart';
 import 'historique_screen.dart';
 import 'reclamations_screen.dart';
 import 'profil_screen.dart';
+import 'appels_loyer_screen.dart';
+import '../services/badge_service.dart';
 
 class DashboardScreen extends StatefulWidget {
   final String locataireId;
@@ -147,6 +149,7 @@ class _HomeTab extends StatelessWidget {
       }
       batch.commit();
     }
+    BadgeService.toutEffacer();
 
     showModalBottomSheet(
       context: context,
@@ -237,6 +240,7 @@ class _HomeTab extends StatelessWidget {
                     .snapshots(),
                 builder: (context, avertSnap) {
                   final nbNonLus = avertSnap.data?.docs.length ?? 0;
+                  if (avertSnap.hasData) BadgeService.mettreAJour(nbNonLus);
                   final avertissements = avertSnap.data?.docs ?? [];
 
                   return Stack(
@@ -435,6 +439,9 @@ class _HomeTab extends StatelessWidget {
                   }),
                   _QuickCard(icon: Icons.report_problem, label: 'Réclamations', color: const Color(0xFFef4444), onTap: () {
                     Navigator.push(context, MaterialPageRoute(builder: (_) => ReclamationsScreen(locataireId: locataireId)));
+                  }),
+                  _QuickCard(icon: Icons.picture_as_pdf, label: 'Mes appels de loyer', color: const Color(0xFF8b1a2b), onTap: () {
+                    Navigator.push(context, MaterialPageRoute(builder: (_) => AppelsLoyerScreen(locataireId: locataireId)));
                   }),
                   _QuickCard(icon: Icons.history, label: 'Historique', color: const Color(0xFF10b981), onTap: () {
                     Navigator.push(context, MaterialPageRoute(builder: (_) => HistoriqueScreen(locataireId: locataireId)));

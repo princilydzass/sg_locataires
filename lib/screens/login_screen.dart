@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import '../services/session_service.dart';
 import 'dashboard_screen.dart';
 import '../services/notification_service.dart';
 
@@ -16,6 +17,7 @@ class _LoginScreenState extends State<LoginScreen> {
   final _passwordController = TextEditingController();
   bool _obscurePassword = true;
   bool _isLoading = false;
+  bool _resterConnecte = true;
 
   void _login() async {
     if (_phoneController.text.isEmpty || _passwordController.text.isEmpty) {
@@ -41,6 +43,10 @@ class _LoginScreenState extends State<LoginScreen> {
         final d = snap.data();
         if (snap.exists && d != null && (d['statut'] ?? 'actif') == 'actif') {
           await NotificationService.initialize(snap.id);
+          if (_resterConnecte) {
+            await SessionService.enregistrer(
+              locataireId: snap.id, nom: d['nom'] ?? '', telephone: d['telephone'] ?? '', appartement: d['appartement'] ?? '');
+          }
           if (!mounted) return;
           Navigator.pushReplacement(
             context,
@@ -100,6 +106,10 @@ class _LoginScreenState extends State<LoginScreen> {
 
       // Connexion réussie
       await NotificationService.initialize(doc.id);
+      if (_resterConnecte) {
+        await SessionService.enregistrer(
+          locataireId: doc.id, nom: data['nom'] ?? '', telephone: data['telephone'] ?? '', appartement: data['appartement'] ?? '');
+      }
       if (!mounted) return;
       Navigator.pushReplacement(
         context,
@@ -197,7 +207,17 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                       ),
                     ),
-                    const SizedBox(height: 28),
+                    const SizedBox(height: 8),
+                    CheckboxListTile(
+                      value: _resterConnecte,
+                      onChanged: (v) => setState(() => _resterConnecte = v ?? true),
+                      title: const Text('Rester connecté', style: TextStyle(fontSize: 14)),
+                      controlAffinity: ListTileControlAffinity.leading,
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                      activeColor: const Color(0xFF0c428b),
+                    ),
+                    const SizedBox(height: 12),
                     SizedBox(
                       width: double.infinity,
                       height: 50,

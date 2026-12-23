@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import '../services/session_service.dart';
 import 'login_screen.dart';
 
 class ProfilScreen extends StatefulWidget {
@@ -306,6 +307,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
             onPressed: () {
               Navigator.pop(context);
               FirebaseAuth.instance.signOut();
+              SessionService.effacer();
               Navigator.pushAndRemoveUntil(context, MaterialPageRoute(builder: (_) => const LoginScreen()), (route) => false);
             },
             style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFdc2626), foregroundColor: Colors.white),
