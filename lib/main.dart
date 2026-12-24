@@ -8,6 +8,8 @@ import 'screens/login_screen.dart';
 import 'screens/dashboard_screen.dart';
 import 'services/session_service.dart';
 import 'services/notification_service.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'ui/sg_ui.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -34,7 +36,8 @@ class SGLocatairesApp extends StatelessWidget {
           primary: const Color(0xFF0c428b),
         ),
         useMaterial3: true,
-        fontFamily: 'Roboto',
+        scaffoldBackgroundColor: SG.fond,
+        textTheme: GoogleFonts.plusJakartaSansTextTheme(),
       ),
       home: const AuthGate(),
     );
@@ -56,6 +59,8 @@ class _AuthGateState extends State<AuthGate> {
   }
 
   Future<void> _demarrer() async {
+    // L'animation de lancement reste visible au moins 2,6 secondes
+    final attente = Future.delayed(const Duration(milliseconds: 2600));
     Widget ecran = const LoginScreen();
     try {
       final s = await SessionService.lire();
@@ -78,15 +83,18 @@ class _AuthGateState extends State<AuthGate> {
         }
       }
     } catch (_) {}
+    await attente;
     if (!mounted) return;
-    Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => ecran));
+    Navigator.pushReplacement(
+      context,
+      PageRouteBuilder(
+        transitionDuration: const Duration(milliseconds: 450),
+        pageBuilder: (_, __, ___) => ecran,
+        transitionsBuilder: (_, a, __, child) => FadeTransition(opacity: a, child: child),
+      ),
+    );
   }
 
   @override
-  Widget build(BuildContext context) {
-    return const Scaffold(
-      backgroundColor: Color(0xFF0c428b),
-      body: Center(child: CircularProgressIndicator(color: Colors.white)),
-    );
-  }
+  Widget build(BuildContext context) => const SgSplash();
 }

@@ -7,6 +7,7 @@ import 'reclamations_screen.dart';
 import 'profil_screen.dart';
 import 'appels_loyer_screen.dart';
 import '../services/badge_service.dart';
+import '../ui/sg_ui.dart';
 
 class DashboardScreen extends StatefulWidget {
   final String locataireId;
@@ -54,18 +55,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      extendBody: true,
       body: _screens[_currentIndex],
-      bottomNavigationBar: BottomNavigationBar(
-        currentIndex: _currentIndex,
+      bottomNavigationBar: SgNavFlottante(
+        index: _currentIndex,
         onTap: (index) => setState(() => _currentIndex = index),
-        type: BottomNavigationBarType.fixed,
-        selectedItemColor: const Color(0xFF0c428b),
-        unselectedItemColor: Colors.grey,
         items: const [
-          BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Accueil'),
-          BottomNavigationBarItem(icon: Icon(Icons.receipt_long), label: 'Factures'),
-          BottomNavigationBarItem(icon: Icon(Icons.report_problem), label: 'Réclamations'),
-          BottomNavigationBarItem(icon: Icon(Icons.person), label: 'Profil'),
+          SgNavItem(Icons.home_rounded, 'Accueil'),
+          SgNavItem(Icons.receipt_long_rounded, 'Factures'),
+          SgNavItem(Icons.chat_bubble_outline_rounded, 'Réclamations'),
+          SgNavItem(Icons.person_outline_rounded, 'Profil'),
         ],
       ),
     );
@@ -223,240 +222,251 @@ class _HomeTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final db = FirebaseFirestore.instance;
     return Scaffold(
-      backgroundColor: const Color(0xFFf1f5f9),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Header
-              StreamBuilder<QuerySnapshot>(
-                stream: FirebaseFirestore.instance
-                    .collection('avertissements')
-                    .where('locataireId', isEqualTo: locataireId)
-                    .where('statut', isEqualTo: 'Non lu')
-                    .snapshots(),
-                builder: (context, avertSnap) {
-                  final nbNonLus = avertSnap.data?.docs.length ?? 0;
-                  if (avertSnap.hasData) BadgeService.mettreAJour(nbNonLus);
-                  final avertissements = avertSnap.data?.docs ?? [];
-
-                  return Stack(
-                    children: [
+      backgroundColor: SG.fond,
+      body: Stack(
+        children: [
+          Positioned.fill(child: SgMotifs(couleur: SG.bleu.withValues(alpha: 0.07))),
+          SafeArea(
+            bottom: false,
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(22, 16, 22, 120),
+              children: [
+                // En-tête : initiales, nom, cloche
+                StreamBuilder<QuerySnapshot>(
+                  stream: db
+                      .collection('avertissements')
+                      .where('locataireId', isEqualTo: locataireId)
+                      .where('statut', isEqualTo: 'Non lu')
+                      .snapshots(),
+                  builder: (context, avertSnap) {
+                    final nbNonLus = avertSnap.data?.docs.length ?? 0;
+                    if (avertSnap.hasData) BadgeService.mettreAJour(nbNonLus);
+                    final avertissements = avertSnap.data?.docs ?? [];
+                    return Row(children: [
                       Container(
-                        padding: const EdgeInsets.all(20),
-                        decoration: BoxDecoration(
-                          gradient: const LinearGradient(
-                            colors: [Color(0xFF0c428b), Color(0xFF1a6fd4)],
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                          ),
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        child: Row(
-                          children: [
-                            CircleAvatar(
-                              radius: 28,
-                              backgroundColor: Colors.white24,
-                              child: Text(
-                                _getInitiales(nom),
-                                style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold),
-                              ),
-                            ),
-                            const SizedBox(width: 14),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  const Text('Bonjour,', style: TextStyle(color: Colors.white70, fontSize: 13)),
-                                  Text(nom, style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
-                                  const SizedBox(height: 4),
-                                  Row(
-                                    children: [
-                                      const Icon(Icons.location_on, color: Colors.white70, size: 13),
-                                      const SizedBox(width: 4),
-                                      Expanded(
-                                        child: Text(
-                                          appartement,
-                                          style: const TextStyle(color: Colors.white70, fontSize: 12),
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(width: 32),
-                          ],
-                        ),
+                        width: 44,
+                        height: 44,
+                        decoration: BoxDecoration(color: SG.bleu, borderRadius: BorderRadius.circular(14)),
+                        alignment: Alignment.center,
+                        child: Text(_getInitiales(nom),
+                            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 15)),
                       ),
-                      Positioned(
-                        top: 6,
-                        right: 6,
-                        child: Stack(
-                          clipBehavior: Clip.none,
-                          children: [
-                            IconButton(
-                              icon: const Icon(Icons.notifications_outlined, color: Colors.white, size: 26),
-                              onPressed: () => _showAvertissements(context, avertissements),
-                            ),
-                            if (nbNonLus > 0)
-                              Positioned(
-                                top: 6,
-                                right: 6,
-                                child: Container(
-                                  padding: const EdgeInsets.all(3),
-                                  decoration: const BoxDecoration(
-                                    color: Colors.red,
-                                    shape: BoxShape.circle,
-                                  ),
-                                  constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
-                                  child: Text(
-                                    '$nbNonLus',
-                                    style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
-                                    textAlign: TextAlign.center,
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          const Text('Bonjour,', style: TextStyle(fontSize: 13, color: SG.gris)),
+                          Text(nom,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700, color: SG.texte)),
+                        ]),
                       ),
-                    ],
-                  );
-                },
-              ),
-
-              const SizedBox(height: 20),
-
-              // Loyer du mois depuis Firestore
-              const Text('Loyer du mois', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF1e293b))),
-              const SizedBox(height: 10),
-
-              StreamBuilder<QuerySnapshot>(
-                stream: FirebaseFirestore.instance
-                    .collection('factures')
-                    .where('locataireId', isEqualTo: locataireId)
-                    .orderBy('dateCreation', descending: true)
-                    .limit(1)
-                    .snapshots(),
-                builder: (context, snapshot) {
-                  if (snapshot.connectionState == ConnectionState.waiting) {
-                    return const Center(child: CircularProgressIndicator());
-                  }
-
-                  if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
-                    return Container(
-                      padding: const EdgeInsets.all(20),
-                      decoration: BoxDecoration(
+                      Material(
                         color: Colors.white,
-                        borderRadius: BorderRadius.circular(16),
-                        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.06), blurRadius: 10, offset: const Offset(0, 4))],
-                      ),
-                      child: const Center(
-                        child: Text('Aucune facture disponible', style: TextStyle(color: Colors.grey)),
-                      ),
-                    );
-                  }
-
-                  final facture = snapshot.data!.docs.first.data() as Map<String, dynamic>;
-                  final statut = facture['statut'] ?? 'En attente';
-                  final montantTotal = facture['montantTotal'] ?? 0;
-                  final loyer = facture['loyer'] ?? 0;
-                  final charges = facture['charges'] ?? 0;
-                  final mois = facture['mois'] ?? '';
-
-                  Color statutColor = statut == 'Payé' ? const Color(0xFF16a34a) : const Color(0xFFd97706);
-                  Color statutBg = statut == 'Payé' ? const Color(0xFFdcfce7) : const Color(0xFFfef3c7);
-
-                  return Container(
-                    padding: const EdgeInsets.all(20),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(16),
-                      boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.06), blurRadius: 10, offset: const Offset(0, 4))],
-                    ),
-                    child: Column(
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(mois, style: const TextStyle(color: Colors.grey, fontSize: 13)),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                              decoration: BoxDecoration(color: statutBg, borderRadius: BorderRadius.circular(20)),
-                              child: Text(statut, style: TextStyle(color: statutColor, fontSize: 12, fontWeight: FontWeight.bold)),
+                        borderRadius: BorderRadius.circular(14),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(14),
+                          onTap: () => _showAvertissements(context, avertissements),
+                          child: SizedBox(
+                            width: 44,
+                            height: 44,
+                            child: Badge(
+                              isLabelVisible: nbNonLus > 0,
+                              label: Text('$nbNonLus'),
+                              backgroundColor: SG.bordeaux,
+                              child: const Icon(Icons.notifications_none_rounded, color: SG.texte, semanticLabel: 'Avertissements'),
                             ),
-                          ],
+                          ),
                         ),
+                      ),
+                    ]);
+                  },
+                ),
+                const SizedBox(height: 22),
+
+                // Carte du loyer
+                StreamBuilder<QuerySnapshot>(
+                  stream: db
+                      .collection('factures')
+                      .where('locataireId', isEqualTo: locataireId)
+                      .orderBy('dateCreation', descending: true)
+                      .limit(1)
+                      .snapshots(),
+                  builder: (context, snapshot) {
+                    final facture = (snapshot.data?.docs.isNotEmpty ?? false)
+                        ? snapshot.data!.docs.first.data() as Map<String, dynamic>
+                        : null;
+                    final statut = (facture?['statut'] ?? '').toString();
+                    final paye = statut == 'Payé';
+                    return Container(
+                      padding: const EdgeInsets.all(22),
+                      decoration: BoxDecoration(
+                        color: SG.bleu,
+                        borderRadius: BorderRadius.circular(26),
+                        boxShadow: [BoxShadow(color: SG.bleu.withValues(alpha: 0.28), blurRadius: 28, offset: const Offset(0, 12))],
+                      ),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Row(children: [
+                          Expanded(
+                            child: Text(
+                              facture == null ? 'Mon loyer' : 'Loyer ${facture['mois'] ?? ''}',
+                              style: const TextStyle(color: Color(0xFFc9d8f0), fontSize: 13),
+                            ),
+                          ),
+                          if (facture != null)
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                              decoration: BoxDecoration(
+                                color: paye ? SG.vert : SG.bordeaux,
+                                borderRadius: BorderRadius.circular(99),
+                              ),
+                              child: Text(paye ? 'Payé' : (statut.isEmpty ? 'À payer' : statut),
+                                  style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600)),
+                            ),
+                        ]),
+                        const SizedBox(height: 14),
+                        if (snapshot.connectionState == ConnectionState.waiting && facture == null)
+                          const SizedBox(height: 40, child: Center(child: CircularProgressIndicator(color: Colors.white)))
+                        else if (facture == null)
+                          const Text('Aucune facture pour le moment', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700))
+                        else ...[
+                          Text.rich(TextSpan(children: [
+                            TextSpan(text: _fcfa(facture['montantTotal'])),
+                            const TextSpan(text: ' FCFA', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
+                          ]), style: const TextStyle(color: Colors.white, fontSize: 34, fontWeight: FontWeight.w800, letterSpacing: -0.5)),
+                          const SizedBox(height: 4),
+                          Text('Loyer ${_fcfa(facture['loyer'])} · Charges ${_fcfa(facture['charges'])}',
+                              style: const TextStyle(color: Color(0xFFc9d8f0), fontSize: 13)),
+                        ],
+                        if (appartement.isNotEmpty) ...[
+                          const SizedBox(height: 2),
+                          Text(appartement, maxLines: 1, overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(color: Color(0xFFc9d8f0), fontSize: 13)),
+                        ],
                         const SizedBox(height: 16),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            const Text('Loyer de base', style: TextStyle(color: Colors.grey, fontSize: 13)),
-                            Text('$loyer FCFA', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            const Text('Charges', style: TextStyle(color: Colors.grey, fontSize: 13)),
-                            Text('$charges FCFA', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-                          ],
-                        ),
-                        const Divider(height: 20),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            const Text('Total à payer', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
-                            Text('$montantTotal FCFA', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: Color(0xFF0c428b))),
-                          ],
-                        ),
-                      ],
-                    ),
-                  );
-                },
-              ),
+                        Row(children: [
+                          Expanded(
+                            child: _BoutonCarte(
+                              texte: 'Mes factures',
+                              plein: true,
+                              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => FacturesScreen(locataireId: locataireId))),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: _BoutonCarte(
+                              texte: 'Historique',
+                              plein: false,
+                              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => HistoriqueScreen(locataireId: locataireId))),
+                            ),
+                          ),
+                        ]),
+                      ]),
+                    );
+                  },
+                ),
+                const SizedBox(height: 22),
 
-              const SizedBox(height: 20),
+                // Raccourcis
+                Row(children: [
+                  Expanded(child: SgRaccourci(icone: Icons.receipt_long_rounded, libelle: 'Factures', couleur: SG.bleu,
+                      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => FacturesScreen(locataireId: locataireId))))),
+                  Expanded(child: SgRaccourci(icone: Icons.event_note_rounded, libelle: 'Appels', couleur: SG.bordeaux,
+                      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => AppelsLoyerScreen(locataireId: locataireId))))),
+                  Expanded(child: SgRaccourci(icone: Icons.chat_bubble_outline_rounded, libelle: 'Réclamer', couleur: SG.bleu,
+                      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ReclamationsScreen(locataireId: locataireId))))),
+                  Expanded(child: SgRaccourci(icone: Icons.call_outlined, libelle: 'Agence', couleur: SG.bordeaux,
+                      onTap: () => _showContactAgence(context))),
+                ]),
+                const SizedBox(height: 24),
 
-              // Accès rapide
-              const Text('Accès rapide', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF1e293b))),
-              const SizedBox(height: 10),
-              GridView.count(
-                crossAxisCount: 2,
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                mainAxisSpacing: 12,
-                crossAxisSpacing: 12,
-                childAspectRatio: 1.4,
-                children: [
-                  _QuickCard(icon: Icons.receipt_long, label: 'Mes Factures', color: const Color(0xFF3b82f6), onTap: () {
-                    Navigator.push(context, MaterialPageRoute(builder: (_) => FacturesScreen(locataireId: locataireId)));
-                  }),
-                  _QuickCard(icon: Icons.report_problem, label: 'Réclamations', color: const Color(0xFFef4444), onTap: () {
-                    Navigator.push(context, MaterialPageRoute(builder: (_) => ReclamationsScreen(locataireId: locataireId)));
-                  }),
-                  _QuickCard(icon: Icons.picture_as_pdf, label: 'Mes appels de loyer', color: const Color(0xFF8b1a2b), onTap: () {
-                    Navigator.push(context, MaterialPageRoute(builder: (_) => AppelsLoyerScreen(locataireId: locataireId)));
-                  }),
-                  _QuickCard(icon: Icons.history, label: 'Historique', color: const Color(0xFF10b981), onTap: () {
-                    Navigator.push(context, MaterialPageRoute(builder: (_) => HistoriqueScreen(locataireId: locataireId)));
-                  }),
-                  _QuickCard(icon: Icons.contact_phone, label: "Contacter l'agence", color: const Color(0xFFf59e0b), onTap: () {
-                    _showContactAgence(context);
-                  }),
-                ],
-              ),
-            ],
+                // Activité récente : derniers appels de loyer
+                Row(children: [
+                  const Expanded(child: Text('Activité récente', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: SG.texte))),
+                  TextButton(
+                    onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => HistoriqueScreen(locataireId: locataireId))),
+                    child: const Text('Tout voir', style: TextStyle(fontWeight: FontWeight.w600)),
+                  ),
+                ]),
+                StreamBuilder<QuerySnapshot>(
+                  stream: db.collection('factures').where('locataireId', isEqualTo: locataireId).limit(20).snapshots(),
+                  builder: (context, snap) {
+                    final docs = (snap.data?.docs ?? []).toList()
+                      ..sort((a, b) {
+                        final da = (a.data() as Map<String, dynamic>)['dateCreation'];
+                        final dbb = (b.data() as Map<String, dynamic>)['dateCreation'];
+                        final ta = da is Timestamp ? da.millisecondsSinceEpoch : 0;
+                        final tb = dbb is Timestamp ? dbb.millisecondsSinceEpoch : 0;
+                        return tb.compareTo(ta);
+                      });
+                    final derniers = docs.take(3).toList();
+                    return Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                      decoration: SG.carte(),
+                      child: derniers.isEmpty
+                          ? const Padding(
+                              padding: EdgeInsets.symmetric(vertical: 20),
+                              child: Center(child: Text('Aucune activité pour le moment', style: TextStyle(color: SG.gris))),
+                            )
+                          : Column(children: [
+                              for (var i = 0; i < derniers.length; i++)
+                                Builder(builder: (_) {
+                                  final d = derniers[i].data() as Map<String, dynamic>;
+                                  final paye = d['statut'] == 'Payé';
+                                  final date = d['dateCreation'] is Timestamp ? _formatDate((d['dateCreation'] as Timestamp).toDate()) : '';
+                                  return SgLigne(
+                                    icone: paye ? Icons.check_rounded : Icons.description_outlined,
+                                    couleur: paye ? SG.vert : SG.bleu,
+                                    fondIcone: paye ? SG.vertClair : SG.bleuClair,
+                                    titre: paye ? 'Loyer ${d['mois'] ?? ''} payé' : 'Facture ${d['mois'] ?? ''}',
+                                    sousTitre: date,
+                                    separateur: i < derniers.length - 1,
+                                    fin: Text(_fcfa(d['montantTotal']),
+                                        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: SG.texte)),
+                                    onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => FacturesScreen(locataireId: locataireId))),
+                                  );
+                                }),
+                            ]),
+                    );
+                  },
+                ),
+              ],
+            ),
           ),
-        ),
+        ],
       ),
     );
   }
+
+  static String _fcfa(dynamic v) {
+    final n = (v is num) ? v.round() : (num.tryParse('$v') ?? 0).round();
+    return n.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (m) => ' ');
+  }
+}
+
+class _BoutonCarte extends StatelessWidget {
+  final String texte;
+  final bool plein;
+  final VoidCallback onTap;
+  const _BoutonCarte({required this.texte, required this.plein, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) => Material(
+        color: plein ? Colors.white : Colors.white.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 13),
+            child: Text(texte,
+                textAlign: TextAlign.center,
+                style: TextStyle(color: plein ? SG.bleu : Colors.white, fontWeight: FontWeight.w700, fontSize: 14)),
+          ),
+        ),
+      );
 }
 
 class _ContactButton extends StatelessWidget {
@@ -479,41 +489,6 @@ class _ContactButton extends StatelessWidget {
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         ),
         child: Text(label, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
-      ),
-    );
-  }
-}
-
-class _QuickCard extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final Color color;
-  final VoidCallback onTap;
-
-  const _QuickCard({required this.icon, required this.label, required this.color, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(14),
-          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 8, offset: const Offset(0, 3))],
-        ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(color: color.withValues(alpha: 0.1), shape: BoxShape.circle),
-              child: Icon(icon, color: color, size: 26),
-            ),
-            const SizedBox(height: 8),
-            Text(label, textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF1e293b))),
-          ],
-        ),
       ),
     );
   }
