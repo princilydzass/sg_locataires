@@ -3,6 +3,8 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -22,3 +24,11 @@ jobs:
         with:
           name: SG_Locataires
           path: build/app/outputs/flutter-apk/app-release.apk
+      - name: Copier l'APK pour le téléchargement
+        run: cp build/app/outputs/flutter-apk/app-release.apk SG_Locataires.apk
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: test
+          name: Version de test
+          prerelease: true
+          files: SG_Locataires.apk
