@@ -18,17 +18,31 @@ jobs:
         with:
           channel: stable
           cache: true
+      - name: Clé d'envoi Play (secrets du dépôt)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEY_PROPERTIES: ${{ secrets.KEY_PROPERTIES }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > android/sg_locataires_upload.jks
+            echo "$KEY_PROPERTIES" > android/key.properties
+          fi
       - run: flutter pub get
       - run: flutter build apk --release
+      - run: flutter build appbundle --release
       - uses: actions/upload-artifact@v4
         with:
           name: SG_Locataires
           path: build/app/outputs/flutter-apk/app-release.apk
       - name: Copier l'APK pour le téléchargement
-        run: cp build/app/outputs/flutter-apk/app-release.apk SG_Locataires.apk
+        run: |
+          cp build/app/outputs/flutter-apk/app-release.apk SG_Locataires.apk
+          cp build/app/outputs/bundle/release/app-release.aab SG_Locataires_PlayStore.aab
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: test
           name: Version de test
           prerelease: true
-          files: SG_Locataires.apk
+          files: |
+            SG_Locataires.apk
+            SG_Locataires_PlayStore.aab

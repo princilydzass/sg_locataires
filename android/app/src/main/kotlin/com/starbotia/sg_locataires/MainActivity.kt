@@ -1,4 +1,4 @@
-package com.example.sg_locataires
+package com.starbotia.sg_locataires
 
 import android.app.NotificationChannel
 import android.app.NotificationManager
